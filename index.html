@@ -49,13 +49,13 @@ const SETTINGS = {
   #time { font-size:3.4rem; }
   .film { position:absolute; inset:0; background:#000; opacity:.5; pointer-events:none; }
   .player { position:absolute; right:12px; bottom:12px; width:200px; height:200px; border-radius:16px; overflow:hidden; background:#222; }
-  .player iframe { display:block; width:200px; height:200px; border:0; }
+  .player iframe { display:block; width:100%; height:100%; border:0; }
   .player.off { display:none; }
   .cal { width:252px; padding:8px 12px 10px; border-radius:16px; background:var(--blush); color:var(--wine); }
   .scene .cal { position:absolute; right:12px; bottom:12px; }
   .scene.cal-in:has(.player:not(.off)) .cal { right:224px; }
   .scene.cal-in { min-height:340px; }
-  #calSlot:empty { display:none; }
+  #calSlot:not(:has(.cal:not([hidden]))) { display:none; }
   #calSlot .cal { width:100%; border-radius:25px; padding:12px 16px; }
   .calhead { display:flex; align-items:center; justify-content:space-between; }
   .calhead button { border:0; border-radius:10px; background:none; color:var(--wine); padding:2px 12px; font-size:1.1rem; }
@@ -182,6 +182,20 @@ const SETTINGS = {
     .scene.plain.cal-in #date { font-size:1.2rem; }
     .scene.plain.cal-in #time { font-size:2.2rem; }
   }
+  /* 영상 크기 */
+  .scene.v-m { min-height:300px; }
+  .scene.v-m .player { width:356px; max-width:calc(100% - 24px); }
+  .scene.v-l { flex:none; min-height:0; height:clamp(200px, calc((100vw - 20px) * .5625), max(200px, calc(100vh - 150px))); background:#000; }
+  .scene.v-l .player { inset:0; width:100%; height:100%; border-radius:0; }
+  .scene.v-l > :not(.player) { visibility:hidden; }
+  .scene.v-m.plain .dates { right:368px !important; }
+  @media (max-width:699px) {
+    .scene.v-m .dates { inset:0 0 212px 76px !important; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; padding-top:12px; gap:0; }
+    .scene.v-m.plain .dates { inset:0 0 212px 0 !important; align-items:center; justify-content:center; padding:0; }
+    .scene.v-m #date { font-size:1.2rem !important; }
+    .scene.v-m #time { font-size:2.4rem !important; }
+  }
+  @media (max-width:400px) { .btns button { width:33px; height:33px; } }
 </style>
 </head>
 <body>
@@ -231,6 +245,7 @@ const SETTINGS = {
       <button id="rain" aria-pressed="false" aria-label="雨声" title="雨声"><svg viewBox="0 0 24 24"><path d="M7 15a5 5 0 01-.5-9.900A6 6 0 0118 7a4 4 0 010 8zM7 17h2l-1.500 4h-2zM12 17h2l-1.500 4h-2zM17 17h2l-1.500 4h-2z"/></svg></button>
       <button id="swap" aria-label="更换动图" title="更换动图"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 017.400 5H16v3h8V4h-3v3A11 11 0 101 12h3a8 8 0 018-8zm0 16a8 8 0 007.700-6h3.100A11 11 0 0112 23z"/></svg></button>
       <button id="cover" aria-pressed="true" aria-label="显示专辑画面" title="专辑画面"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zm3 3v9l4-4 4 4 2-2 2 2V6z" fill-rule="evenodd"/></svg></button>
+      <button id="size"><svg viewBox="0 0 24 24"><path d="M13 3h8v8h-3V8.100l-4 4L11.900 10l4-4H13zM11 21H3v-8h3v2.900l4-4 2.100 2.100-4 4H11z"/></svg></button>
       <button id="calBtn" aria-pressed="false" aria-label="显示日历" title="日历"><svg viewBox="0 0 24 24"><path d="M7 2h3v2h4V2h3v2h4v17H3V4h4zM5.500 9.500v9h13v-9zM7.500 11.500h3v2.500h-3zM13.500 11.500h3v2.500h-3zM7.500 15.200h3v2h-3z" fill-rule="evenodd"/></svg></button>
     </div>
     <div class="track" id="track" translate="no" aria-live="polite">加载中...</div>
@@ -409,13 +424,19 @@ function showCover(on) {
   $("playerBox").classList.toggle("off", !on);
   $("cover").setAttribute("aria-pressed", on);
 }
+let size = store.get("size", "s"); // 영상 크기: s 작게, m 중간, l 크게
 function placeCal() {
-  if (calInside) $("playerBox").before($("cal")); else $("calSlot").append($("cal"));
-  const inside = calInside && !$("cal").hidden;
+  const now = $("playerBox").classList.contains("off") ? "s" : size;
+  scene.classList.toggle("v-m", now === "m"); scene.classList.toggle("v-l", now === "l");
+  $("size").title = { s:"放大画面", m:"再放大", l:"恢复小画面" }[size];
+  $("size").setAttribute("aria-label", $("size").title);
+  const here = calInside && now === "s"; // 영상이 크면 달력은 움짤 아래로
+  if (here) $("playerBox").before($("cal")); else $("calSlot").append($("cal"));
+  const inside = here && !$("cal").hidden;
   scene.classList.toggle("cal-in", inside);
   if (inside && tiny.matches) showCover(false); // 아주 좁으면 둘 중 하나만
-  $("calMoveIcon").setAttribute("d", calInside ? "M11 3h2v11l4-4 1.500 1.500L12 18l-6.500-6.500L7 10l4 4zM4 20h16v2H4z" : "M11 21h2V10l4 4 1.500-1.500L12 6l-6.500 6.500L7 14l4-4zM4 2h16v2H4z");
-  $("calMove").title = calInside ? "移到动图下方" : "移到动图上";
+  $("calMoveIcon").setAttribute("d", here ? "M11 3h2v11l4-4 1.500 1.500L12 18l-6.500-6.500L7 10l4 4zM4 20h16v2H4z" : "M11 21h2V10l4 4 1.500-1.500L12 6l-6.500 6.500L7 14l4-4zM4 2h16v2H4z");
+  $("calMove").title = here ? "移到动图下方" : "移到动图上";
   $("calMove").setAttribute("aria-label", $("calMove").title);
 }
 function toggleCal(on) {
@@ -425,7 +446,17 @@ function toggleCal(on) {
   if (on) { shown = new Date(); closeDay(); }
   placeCal();
 }
-$("calMove").onclick = () => { calInside = !calInside; store.set("calInside", calInside); placeCal(); };
+function setSize(v) { size = v; store.set("size", v); }
+$("calMove").onclick = () => {
+  calInside = !scene.contains($("cal"));
+  if (calInside) setSize("s");
+  store.set("calInside", calInside); placeCal();
+};
+$("size").onclick = () => {
+  setSize({ s:"m", m:"l", l:"s" }[size]);
+  if (size !== "s") showCover(true);
+  placeCal();
+};
 tiny.onchange = placeCal;
 $("calBtn").onclick = () => toggleCal($("cal").hidden);
 $("calPrev").onclick = () => { shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1); drawCal(); };
@@ -490,8 +521,8 @@ $("shuffle").onclick = () => {
 };
 $("cover").onclick = () => {
   const on = $("playerBox").classList.contains("off");
-  if (on && tiny.matches && calInside && !$("cal").hidden) toggleCal(false);
-  showCover(on);
+  if (on && size === "s" && tiny.matches && calInside && !$("cal").hidden) toggleCal(false);
+  showCover(on); placeCal();
 };
 
 /* 빗소리, 알림음 */
