@@ -18,7 +18,10 @@ const SETTINGS = {
   gifs: ["https://vijiatjack.github.io/nookoffice/video-feed/bg_4.gif"],
 
   // 뽀모도로 시간(분): 집중, 휴식, 긴 휴식, 반복 횟수
-  pomodoro: { focus: 25, rest: 5, longRest: 15, rounds: 4 }
+  pomodoro: { focus: 25, rest: 5, longRest: 15, rounds: 4 },
+
+  // 달력의 첫 요일: 0 = 일요일, 1 = 월요일
+  weekStart: 0
 };
 /* ============================= */
 </script>
@@ -31,7 +34,7 @@ const SETTINGS = {
   body { font-family:"ZCOOL XiaoWei", "Jua", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color:var(--cream); }
   button, input { font:inherit; }
   button { cursor:pointer; }
-  button:focus-visible, input:focus-visible { outline:3px solid var(--wine); outline-offset:2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px solid var(--wine); outline-offset:2px; }
 
   main { display:flex; flex-direction:column; gap:10px; min-height:100%; padding:10px; }
 
@@ -44,6 +47,42 @@ const SETTINGS = {
   .player { position:absolute; right:12px; bottom:12px; width:200px; height:200px; border-radius:16px; overflow:hidden; background:#222; }
   .player iframe { display:block; width:200px; height:200px; border:0; }
   .player.off { display:none; }
+  .cal { width:252px; padding:8px 12px 10px; border-radius:16px; background:var(--blush); color:var(--wine); }
+  .scene .cal { position:absolute; right:12px; bottom:12px; }
+  .scene:has(.cal:not([hidden])):has(.player:not(.off)) .cal { right:224px; }
+  .scene:has(.cal:not([hidden])) { min-height:340px; }
+  #calSlot:empty { display:none; }
+  #calSlot .cal { width:100%; border-radius:25px; padding:12px 16px; }
+  .calhead { display:flex; align-items:center; justify-content:space-between; }
+  .calhead button { border:0; border-radius:10px; background:none; color:var(--wine); padding:2px 12px; font-size:1.1rem; }
+  .calhead button:hover { background:var(--pink-soft); }
+  .calgrid { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:.95rem; row-gap:3px; }
+  .cal { overflow:auto; }
+  .scene .cal { max-height:calc(100% - 24px); }
+  .calgrid span, .calgrid button { height:25px; display:grid; place-items:center; }
+  .calgrid button { position:relative; width:27px; justify-self:center; padding:0; border:0; border-radius:9px; background:none; color:var(--wine); font-size:.95rem; }
+  .calgrid button:hover { box-shadow:0 0 0 2px var(--rose); }
+  .calgrid .wd { font-size:.85rem; opacity:.8; }
+  .calgrid .sun, .calgrid .kr { color:#a83a5a; }
+  .calgrid .kr { background:#f9cfda; }
+  .calgrid .cn { background:#bfe3e1; }
+  .calgrid .kr.cn { background:linear-gradient(135deg, #f9cfda 50%, #bfe3e1 50%); }
+  .calgrid .today { background:var(--rose); color:#fff; border-radius:50%; width:25px; }
+  .calgrid .noted::after { content:""; position:absolute; left:50%; bottom:1px; width:5px; height:5px; margin-left:-2.500px; border-radius:50%; background:currentColor; }
+  .calgrid .work::before { content:"班"; position:absolute; top:-2px; right:-7px; font-size:.72rem; line-height:1; color:#23686c; }
+  .calhol { margin-top:6px; padding-top:5px; border-top:1px solid var(--pink); font-size:.82rem; line-height:1.35; }
+  .calhol:empty { display:none; }
+  .calhol div { display:flex; gap:6px; margin-top:2px; }
+  .calhol b { flex:none; align-self:flex-start; padding:0 5px; border-radius:6px; font-weight:normal; }
+  .calhol .k { color:#a83a5a; } .calhol .k b { background:#f9cfda; }
+  .calhol .c { color:#23686c; } .calhol .c b { background:#bfe3e1; }
+  #dayView .add { margin:8px 0 4px; }
+  #dayView .add input { padding:7px 10px; }
+  #dayView .solid { padding:7px 10px; }
+  #dayView li { padding:4px 0; }
+  #dayMemo { display:block; width:100%; margin-top:8px; padding:8px 10px; border:1px solid #cf94a6; border-radius:10px; background:#fff; color:var(--wine); font:inherit; resize:vertical; }
+  #dayMemo:focus-visible, .add input:focus-visible, .custom input:focus-visible { outline:2px solid var(--rose); outline-offset:0; }
+  .saved { min-height:1.2em; margin-top:2px; font-size:.8rem; text-align:right; }
   .lamp { position:absolute; top:0; left:20px; width:44px; height:52px; padding:0; border:0; background:none; }
   .lamp::before { content:""; position:absolute; left:20px; top:0; width:4px; height:26px; background:var(--cream); }
   .lamp::after { content:""; position:absolute; left:12px; top:24px; width:20px; height:20px; border-radius:50%; background:#ffd98a; box-shadow:0 0 0 3px var(--cream); }
@@ -83,7 +122,8 @@ const SETTINGS = {
   .creds { font-size:.8rem; text-align:right; margin:8px 0 0; }
   .creds a { color:inherit; }
   @media (max-width:560px) {
-    .scene { min-height:330px; }
+    .scene, .scene:has(.cal:not([hidden])) { min-height:330px; }
+    .btns { gap:5px; }
     .dates { bottom:auto; top:14px; left:76px; }
     #date { font-size:1.35rem; }
     #time { font-size:2.7rem; }
@@ -97,9 +137,36 @@ const SETTINGS = {
     <div class="film" id="film" hidden></div>
     <button class="lamp" id="lamp" aria-label="开关灯" title="开关灯"></button>
     <div class="dates"><div id="date"></div><div id="time"></div></div>
+    <div class="cal" id="cal" hidden>
+      <div id="monthView">
+        <div class="calhead">
+          <button id="calPrev" aria-label="上个月" title="上个月">‹</button>
+          <button id="calTitle" title="回到本月"></button>
+          <button id="calNext" aria-label="下个月" title="下个月">›</button>
+        </div>
+        <div class="calgrid" id="calGrid"></div>
+        <div class="calhol" id="calHol"></div>
+      </div>
+      <div id="dayView" hidden>
+        <div class="calhead">
+          <button id="dayBack" aria-label="返回日历" title="返回日历">‹</button>
+          <strong id="dayTitle"></strong>
+          <button id="dayBack2" title="返回日历">完成</button>
+        </div>
+        <div class="calhol" id="dayHol"></div>
+        <form class="add" id="dayForm">
+          <input id="dayTask" placeholder="添加待办" aria-label="当天待办" autocomplete="off" required>
+          <button class="solid">添加</button>
+        </form>
+        <ul id="dayList"></ul>
+        <textarea id="dayMemo" rows="3" placeholder="写点备忘..." aria-label="备忘"></textarea>
+        <div class="saved" id="daySaved" aria-live="polite"></div>
+      </div>
+    </div>
     <div class="player" id="playerBox"><div id="yt"></div></div>
   </section>
 
+  <div id="calSlot"></div>
   <section class="bar" aria-label="音乐">
     <div class="btns">
       <button id="prev" aria-label="上一首" title="上一首"><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button>
@@ -109,6 +176,7 @@ const SETTINGS = {
       <button id="rain" aria-pressed="false" aria-label="雨声" title="雨声"><svg viewBox="0 0 24 24"><path d="M7 15a5 5 0 01-.5-9.900A6 6 0 0118 7a4 4 0 010 8zM7 17h2l-1.500 4h-2zM12 17h2l-1.500 4h-2zM17 17h2l-1.500 4h-2z"/></svg></button>
       <button id="swap" aria-label="更换动图" title="更换动图"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 017.400 5H16v3h8V4h-3v3A11 11 0 101 12h3a8 8 0 018-8zm0 16a8 8 0 007.700-6h3.100A11 11 0 0112 23z"/></svg></button>
       <button id="cover" aria-pressed="true" aria-label="显示专辑画面" title="专辑画面"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zm3 3v9l4-4 4 4 2-2 2 2V6z" fill-rule="evenodd"/></svg></button>
+      <button id="calBtn" aria-pressed="false" aria-label="显示日历" title="日历"><svg viewBox="0 0 24 24"><path d="M7 2h3v2h4V2h3v2h4v17H3V4h4zM5.500 9.500v9h13v-9zM7.500 11.500h3v2.500h-3zM13.500 11.500h3v2.500h-3zM7.500 15.200h3v2h-3z" fill-rule="evenodd"/></svg></button>
     </div>
     <div class="track" id="track" translate="no" aria-live="polite">加载中...</div>
     <input class="vol" id="vol" type="range" min="0" max="100" value="70" aria-label="音量">
@@ -148,7 +216,7 @@ const SETTINGS = {
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem("office-" + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("office-" + k, JSON.stringify(v)); } catch {} }
+  set(k, v) { try { localStorage.setItem("office-" + k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 
 /* 움짤 */
@@ -168,6 +236,118 @@ function clock() {
 }
 clock(); setInterval(clock, 1000);
 $("lamp").onclick = () => { $("film").hidden = !$("film").hidden; };
+
+/* 한국 공휴일. 임시공휴일은 여기에 "MM-DD":"이름" 형식으로 추가 */
+const HOLIDAYS = {
+  2026: {"01-01":"元旦","02-16":"春节","02-17":"春节","02-18":"春节","03-01":"三一节","03-02":"补休","05-01":"劳动节","05-05":"儿童节","05-24":"佛诞节","05-25":"补休","06-03":"选举日","06-06":"显忠日","07-17":"制宪节","08-15":"光复节","08-17":"补休","09-24":"中秋节","09-25":"中秋节","09-26":"中秋节","10-03":"开天节","10-05":"补休","10-09":"韩文日","12-25":"圣诞节"},
+  2027: {"01-01":"元旦","02-06":"春节","02-07":"春节","02-08":"春节","02-09":"补休","03-01":"三一节","05-01":"劳动节","05-03":"补休","05-05":"儿童节","05-13":"佛诞节","06-06":"显忠日","07-17":"制宪节","07-19":"补休","08-15":"光复节","08-16":"补休","09-14":"中秋节","09-15":"中秋节","09-16":"中秋节","10-03":"开天节","10-04":"补休","10-09":"韩文日","10-11":"补休","12-25":"圣诞节","12-27":"补休"},
+  2028: {"01-01":"元旦","01-26":"春节","01-27":"春节","01-28":"春节","03-01":"三一节","04-12":"选举日","05-01":"劳动节","05-02":"佛诞节","05-05":"儿童节","06-06":"显忠日","07-17":"制宪节","08-15":"光复节","10-02":"中秋节","10-03":"开天节·中秋节","10-04":"中秋节","10-05":"补休","10-09":"韩文日","12-25":"圣诞节"},
+  2029: {"01-01":"元旦","02-12":"春节","02-13":"春节","02-14":"春节","03-01":"三一节","05-01":"劳动节","05-05":"儿童节","05-07":"补休","05-20":"佛诞节","05-21":"补休","06-06":"显忠日","07-17":"制宪节","08-15":"光复节","09-21":"中秋节","09-22":"中秋节","09-23":"中秋节","09-24":"补休","10-03":"开天节","10-09":"韩文日","12-25":"圣诞节"},
+  2030: {"01-01":"元旦","02-02":"春节","02-03":"春节","02-04":"春节","02-05":"补休","03-01":"三一节","03-27":"选举日","05-01":"劳动节","05-05":"儿童节","05-06":"补休","05-09":"佛诞节","06-06":"显忠日","06-12":"选举日","07-17":"制宪节","08-15":"光复节","09-11":"中秋节","09-12":"中秋节","09-13":"中秋节","10-03":"开天节","10-09":"韩文日","12-25":"圣诞节"}
+};
+
+// 중국 연휴와 대체 근무일 (국무원 발표, 해마다 11월쯤 다음 해가 나와요)
+const CHINA = {
+  2026: {
+    off: [["01-01","01-03","元旦"],["02-15","02-23","春节"],["04-04","04-06","清明节"],["05-01","05-05","劳动节"],["06-19","06-21","端午节"],["09-25","09-27","中秋节"],["10-01","10-07","国庆节"]],
+    work: ["01-04","02-14","02-28","05-09","09-20","10-10"]
+  },
+  2027: {
+    off: [["01-01","01-03","元旦"],["02-05","02-13","春节"],["04-03","04-05","清明节"],["05-01","05-05","劳动节"],["06-09","06-09","端午节"],["09-15","09-15","中秋节"],["10-01","10-07","国庆节"]],
+    work: ["01-31","02-14","05-08","09-26","10-09"]
+  }
+};
+const pad = n => String(n).padStart(2, "0");
+const holiday = (y, md) => {
+  const c = CHINA[y], hit = c && c.off.find(([a, b]) => a <= md && md <= b);
+  return { kr:(HOLIDAYS[y] || {})[md], cn:hit && hit[2], work:!!c && c.work.includes(md) };
+};
+function holidayRow(cls, tag, items) {
+  const row = document.createElement("div"), b = document.createElement("b"), t = document.createElement("span");
+  row.className = cls; b.textContent = tag; t.textContent = items.join(" · ");
+  row.append(b, t); return row;
+}
+
+/* 달력 */
+let shown = new Date(), drawnDay = "";
+function drawCal() {
+  const now = new Date(), y = shown.getFullYear(), m = shown.getMonth(), first = SETTINGS.weekStart;
+  drawnDay = now.toDateString();
+  $("calTitle").textContent = `${y}年${m + 1}月`;
+  const kr = [], cn = [], work = [], cells = [], notes = store.get("days", {});
+  const blank = (text, cls) => { const e = document.createElement("span"); e.textContent = text; e.className = cls; cells.push(e); };
+  const add = (list, name, d) => {
+    const prev = list[list.length - 1];
+    if (prev && prev.name === name && prev.to === d - 1) prev.to = d; else list.push({ name, from:d, to:d });
+  };
+  const label = h => (h.from === h.to ? h.from : h.from + "–" + h.to) + "日 " + h.name;
+  for (let i = 0; i < 7; i++) { const d = (first + i) % 7; blank("日一二三四五六"[d], "wd" + (d ? "" : " sun")); }
+  for (let i = (new Date(y, m, 1).getDay() - first + 7) % 7; i > 0; i--) blank("", "");
+  for (let d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++) {
+    const day = new Date(y, m, d), md = pad(m + 1) + "-" + pad(d), h = holiday(y, md), e = document.createElement("button");
+    const isToday = day.toDateString() === drawnDay, noted = !!notes[y + "-" + md];
+    e.type = "button"; e.textContent = d;
+    e.className = [!day.getDay() && "sun", h.kr && "kr", h.cn && "cn", h.work && "work", isToday && "today", noted && "noted"].filter(Boolean).join(" ");
+    e.title = [h.kr && "韩国 " + h.kr, h.cn && "中国 " + h.cn, h.work && "中国 调休上班", noted && "有待办或备忘"].filter(Boolean).join(" · ");
+    e.setAttribute("aria-label", `${m + 1}月${d}日` + (e.title ? " " + e.title : ""));
+    if (isToday) e.setAttribute("aria-current", "date");
+    e.onclick = () => openDay(day);
+    if (h.kr) add(kr, h.kr, d);
+    if (h.cn) add(cn, h.cn, d);
+    if (h.work) work.push(d + "日 上班");
+    cells.push(e);
+  }
+  $("calGrid").replaceChildren(...cells);
+  const rows = [];
+  if (kr.length) rows.push(holidayRow("k", "韩", kr.map(label)));
+  if (cn.length || work.length) rows.push(holidayRow("c", "中", [...cn.map(label), ...work]));
+  $("calHol").replaceChildren(...rows);
+}
+
+/* 날짜별 할 일, 메모 */
+let dayKey = "", dayData = null;
+function saveDay() {
+  const all = store.get("days", {});
+  if (dayData.tasks.length || dayData.memo.trim()) all[dayKey] = dayData; else delete all[dayKey];
+  $("daySaved").textContent = store.set("days", all) ? "已保存" : "无法保存，请检查浏览器设置";
+}
+function openDay(day) {
+  const y = day.getFullYear(), md = pad(day.getMonth() + 1) + "-" + pad(day.getDate()), h = holiday(y, md), rows = [];
+  dayKey = y + "-" + md;
+  dayData = store.get("days", {})[dayKey] || { tasks:[], memo:"" };
+  $("dayTitle").textContent = day.toLocaleDateString("zh-CN", { month:"long", day:"numeric", weekday:"short" });
+  if (h.kr) rows.push(holidayRow("k", "韩", [h.kr]));
+  if (h.cn || h.work) rows.push(holidayRow("c", "中", [h.cn || "调休上班"]));
+  $("dayHol").replaceChildren(...rows);
+  $("dayMemo").value = dayData.memo; $("dayTask").value = ""; $("daySaved").textContent = "";
+  taskList($("dayList"), dayData.tasks, saveDay);
+  $("monthView").hidden = true; $("dayView").hidden = false;
+}
+function closeDay() { $("dayView").hidden = true; $("monthView").hidden = false; drawCal(); }
+$("dayBack").onclick = $("dayBack2").onclick = closeDay;
+$("dayMemo").oninput = () => { dayData.memo = $("dayMemo").value; saveDay(); };
+$("dayForm").onsubmit = e => {
+  e.preventDefault();
+  const text = $("dayTask").value.trim();
+  if (!text) return;
+  dayData.tasks.push({ text, done:false }); $("dayTask").value = "";
+  saveDay(); taskList($("dayList"), dayData.tasks, saveDay);
+};
+function toggleCal(on) {
+  $("cal").hidden = !on;
+  $("calBtn").setAttribute("aria-pressed", on);
+  store.set("calendar", on);
+  if (on) { shown = new Date(); closeDay(); }
+}
+$("calBtn").onclick = () => toggleCal($("cal").hidden);
+$("calPrev").onclick = () => { shown = new Date(shown.getFullYear(), shown.getMonth() - 1, 1); drawCal(); };
+$("calNext").onclick = () => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); drawCal(); };
+$("calTitle").onclick = () => { shown = new Date(); drawCal(); };
+setInterval(() => { if (!$("cal").hidden && drawnDay !== new Date().toDateString()) { shown = new Date(); drawCal(); } }, 5000);
+// 넓으면 움짤 위에, 좁으면 움짤 아래에
+const wide = matchMedia("(min-width:780px)"), placeCal = () => wide.matches ? $("playerBox").before($("cal")) : $("calSlot").append($("cal"));
+wide.onchange = placeCal; placeCal();
+toggleCal(store.get("calendar", false));
 
 /* 음악 */
 let player, ready = false, playing = false, errors = 0, shuffled = store.get("shuffle", false);
@@ -257,20 +437,20 @@ $("vol").oninput = () => {
 };
 
 /* 할 일 */
-let tasks = store.get("tasks", []);
-function draw() {
-  store.set("tasks", tasks);
-  $("list").replaceChildren(...tasks.map((t, i) => {
+function taskList(ul, items, save) {
+  ul.replaceChildren(...items.map((t, i) => {
     const li = document.createElement("li"), label = document.createElement("label");
     const box = document.createElement("input"), text = document.createElement("span"), del = document.createElement("button");
     box.type = "checkbox"; box.checked = t.done;
-    box.onchange = () => { t.done = box.checked; store.set("tasks", tasks); };
+    box.onchange = () => { t.done = box.checked; save(); };
     text.textContent = t.text;
-    del.textContent = "删除"; del.onclick = () => { tasks.splice(i, 1); draw(); };
+    del.textContent = "删除"; del.onclick = () => { items.splice(i, 1); save(); taskList(ul, items, save); };
     label.append(box, text); li.append(label, del);
     return li;
   }));
 }
+let tasks = store.get("tasks", []);
+function draw() { store.set("tasks", tasks); taskList($("list"), tasks, () => store.set("tasks", tasks)); }
 $("form").onsubmit = e => {
   e.preventDefault();
   const text = $("task").value.trim();
